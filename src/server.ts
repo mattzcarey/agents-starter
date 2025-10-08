@@ -16,7 +16,7 @@ import {
 import { openai } from "@ai-sdk/openai";
 import { processToolCalls, cleanupMessages } from "./utils";
 import { tools, executions } from "./tools";
-// import { env } from "cloudflare:workers";
+import { env } from "cloudflare:workers";
 
 const model = openai("gpt-4o-2024-11-20");
 // Cloudflare AI Gateway
@@ -29,6 +29,21 @@ const model = openai("gpt-4o-2024-11-20");
  * Chat Agent implementation that handles real-time AI chat interactions
  */
 export class Chat extends AIChatAgent<Env> {
+  async onStart(): Promise<void> {
+    // connect to MCP on start
+    await this.mcp.closeAllConnections();
+    await this.addMcpServer(
+      "grep",
+      "https://mcp.grep.app",
+      env.HOST
+    )
+      .catch((err) => {
+        console.error("Failed to connect to MCP:", err);
+      })
+      .then(() => {
+        console.log("Connected to MCP");
+      });
+  }
   /**
    * Handles incoming chat messages and manages the response stream
    */
@@ -36,15 +51,13 @@ export class Chat extends AIChatAgent<Env> {
     onFinish: StreamTextOnFinishCallback<ToolSet>,
     _options?: { abortSignal?: AbortSignal }
   ) {
-    // const mcpConnection = await this.mcp.connect(
-    //   "https://path-to-mcp-server/sse"
-    // );
-
     // Collect all tools, including MCP tools
     const allTools = {
       ...tools,
       ...this.mcp.getAITools()
     };
+
+    // console.log("Using tools:", Object.keys(allTools));
 
     const stream = createUIMessageStream({
       execute: async ({ writer }) => {
@@ -118,6 +131,7 @@ export default {
         success: hasOpenAIKey
       });
     }
+
     if (!process.env.OPENAI_API_KEY) {
       console.error(
         "OPENAI_API_KEY is not set, don't forget to set it locally in .dev.vars, and use `wrangler secret bulk .dev.vars` to upload it to production"

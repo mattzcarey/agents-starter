@@ -24,5 +24,8 @@
       "tag": "v1",
       "new_sqlite_classes": ["Chat"]
     }
-  ]
+  ],
+    "vars": {
+    "HOST": "https://my-chat-agent.mattzcarey.workers.dev"
+  }
 }
